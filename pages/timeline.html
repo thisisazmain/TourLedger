@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/styles.css">
+  <title>Timeline — Tour Expense Manager</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="/pages/dashboard.html">← Dashboard</a>
+    </header>
+
+    <section class="card">
+      <h2>Activity Timeline</h2>
+      <ul class="timeline" id="timeline"></ul>
+      <div class="empty" id="empty-tl" hidden>No activity yet.</div>
+    </section>
+  </main>
+
+  <script src="/js/models.js"></script>
+  <script src="/js/storage.js"></script>
+  <script src="/js/settlement.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/pages/timeline.js"></script>
+</body>
+</html>

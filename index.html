@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="icon" href="/assets/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/assets/icon-192.png">
+  <link rel="stylesheet" href="/css/styles.css">
+  <title>Tour Expense Manager</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <h1>Tour Expense Manager</h1>
+    </header>
+
+    <section class="card" id="tour-list-card">
+      <h2>Your Tours</h2>
+      <ul class="list" id="tour-list"></ul>
+      <div class="empty" id="empty-tours" hidden>
+        No tours yet. Tap <strong>+</strong> to create your first tour.
+      </div>
+    </section>
+  </main>
+
+  <button class="fab no-print" id="add-tour" aria-label="New tour">+</button>
+
+  <!-- Core scripts — load order matters: models -> storage -> settlement -> ui -> page. -->
+  <script src="/js/models.js"></script>
+  <script src="/js/storage.js"></script>
+  <script src="/js/settlement.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/pages/tours.js"></script>
+
+  <script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("/service-worker.js").catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>

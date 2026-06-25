@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/styles.css">
+  <title>Members — Tour Expense Manager</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="/pages/dashboard.html">← Dashboard</a>
+    </header>
+
+    <section class="card">
+      <h2>Members</h2>
+      <ul class="list" id="member-list"></ul>
+      <div class="empty" id="empty-members" hidden>No members yet.</div>
+    </section>
+  </main>
+
+  <button class="fab no-print" id="add-member" aria-label="Add member">+</button>
+
+  <script src="/js/models.js"></script>
+  <script src="/js/storage.js"></script>
+  <script src="/js/settlement.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/pages/members.js"></script>
+</body>
+</html>

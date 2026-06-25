@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/styles.css">
+  <title>Tour Settings — Tour Expense Manager</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="/pages/dashboard.html">← Dashboard</a>
+    </header>
+
+    <section class="card">
+      <h2>Edit Tour</h2>
+      <form id="tour-form"></form>
+    </section>
+
+    <section class="card">
+      <h2>Danger Zone</h2>
+      <button class="btn btn-danger" id="delete-tour">Delete this tour</button>
+    </section>
+  </main>
+
+  <script src="/js/models.js"></script>
+  <script src="/js/storage.js"></script>
+  <script src="/js/settlement.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/pages/tour-settings.js"></script>
+</body>
+</html>

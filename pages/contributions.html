@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/styles.css">
+  <title>Contributions — Tour Expense Manager</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="/pages/dashboard.html">← Dashboard</a>
+    </header>
+
+    <section class="card">
+      <h2>Advance Contributions</h2>
+      <p class="meta" style="color:var(--muted);margin-top:-4px">
+        Money added to the shared tour wallet before expenses happen.
+      </p>
+      <ul class="list" id="contrib-list"></ul>
+      <div class="empty" id="empty-contrib" hidden>No contributions yet.</div>
+    </section>
+  </main>
+
+  <button class="fab no-print" id="add-contrib" aria-label="Add contribution">+</button>
+
+  <script src="/js/models.js"></script>
+  <script src="/js/storage.js"></script>
+  <script src="/js/settlement.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/pages/contributions.js"></script>
+</body>
+</html>

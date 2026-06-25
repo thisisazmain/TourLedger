@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <link rel="manifest" href="/manifest.json">
+  <link rel="stylesheet" href="/css/styles.css">
+  <title>Settlement — Tour Expense Manager</title>
+</head>
+<body>
+  <main class="app">
+    <header class="topbar">
+      <a class="back-link" href="/pages/dashboard.html">← Dashboard</a>
+    </header>
+
+    <section class="card">
+      <h2>Settlement</h2>
+      <p class="meta" style="color:var(--muted);margin-top:-4px">
+        Minimum transactions to settle everyone up. Each card below shows
+        the full math: contribution + out-of-pocket paid − share of expenses = net.
+        A positive net means the member should receive money; a negative net
+        means they owe. The Tour Wallet's remaining cash sits in the pot and
+        is reflected in the net of whoever contributed the excess.
+      </p>
+      <div class="card" id="wallet-card" style="background:var(--surface-2);box-shadow:none;margin:8px 0"></div>
+      <div id="balances"></div>
+      <ul class="list" id="tx-list" style="margin-top:12px"></ul>
+      <div class="empty" id="empty-tx" hidden>Nothing to settle — everyone is even 🎉</div>
+    </section>
+
+    <section class="card no-print">
+      <h2>How to Pay</h2>
+      <p class="meta" style="color:var(--muted);margin-top:-4px">
+        Tap a number to copy. Send the amount, then mark it done mentally.
+      </p>
+      <div id="pay-info"></div>
+    </section>
+  </main>
+
+  <script src="/js/models.js"></script>
+  <script src="/js/storage.js"></script>
+  <script src="/js/settlement.js"></script>
+  <script src="/js/ui.js"></script>
+  <script src="/pages/settlement.js"></script>
+</body>
+</html>

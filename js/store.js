@@ -5,11 +5,14 @@
  *  - Local demo mode (no Firebase config): everything in localStorage,
  *    fully functional offline on one device. Invite codes join tours
  *    stored on this device (for preview/testing).
- *  - Firebase mode (js/firebase-config.js filled in): anonymous device
- *    identity (no password ever), Firestore offline persistence +
- *    realtime listeners, so offline changes sync to the whole group
- *    when a phone comes online. Member document id = anonymous uid,
- *    which is what firestore.rules checks.
+ *  - Firebase mode (js/firebase-config.js filled in): guest-first.
+ *    Devices sign in anonymously (no password, invite-code joining
+ *    stays frictionless); Google sign-in is an optional upgrade that
+ *    LINKS to the guest account so the uid — and every tour and
+ *    membership — carries over. Firestore offline persistence +
+ *    realtime listeners sync offline changes to the whole group when
+ *    a phone comes online. Member document id = auth uid, which is
+ *    what firestore.rules checks.
  *
  * State shape (both modes):
  *   { tours, members, contributions, expenses, activity, payments,
@@ -45,7 +48,9 @@
 
   var Store = {
     mode: "local",
-    uid: null, // device identity (local) or anonymous Firebase uid
+    uid: null, // device identity (local) or Firebase auth uid
+    // { type: "local"|"guest"|"google", uid, name, email, photoURL }
+    account: { type: "local", uid: null, name: "", email: "", photoURL: "" },
     syncStatus: "local", // local | synced | pending | offline
     state: emptyState(),
     _onChange: null,
@@ -56,6 +61,12 @@
     },
     _emit: function () {
       if (this._onChange) this._onChange(this.state);
+    },
+
+    // Current account: guest (anonymous) is the default; Google is
+    // an optional upgrade. Returns a copy.
+    authState: function () {
+      return Object.assign({}, this.account);
     },
 
     /* ---------------- init ---------------- */
@@ -77,6 +88,7 @@
 
     /* ---------------- local mode ---------------- */
     _initLocal: function () {
+      this.account = { type: "local", uid: null, name: "", email: "", photoURL: "" };
       this.uid = localStorage.getItem("tourLedger.deviceId");
       if (!this.uid) {
         this.uid = "dev-" + uid();
@@ -245,8 +257,21 @@
 
       var app = appMod.initializeApp(config);
       var auth = authMod.getAuth(app);
-      var cred = await authMod.signInAnonymously(auth);
-      this.uid = cred.user.uid;
+      // Wait for any persisted session first: a returning Google user
+      // (or guest) must keep their uid. Only a truly fresh device
+      // starts as an anonymous guest.
+      var user = await new Promise(function (resolve) {
+        var unsub = authMod.onAuthStateChanged(auth, function (u) {
+          unsub();
+          resolve(u);
+        }, function () { resolve(null); });
+      });
+      if (!user) {
+        var cred = await authMod.signInAnonymously(auth);
+        user = cred.user;
+      }
+      this.uid = user.uid;
+      this._setAccount(user);
 
       var db;
       try {
@@ -258,9 +283,15 @@
       } catch (e) {
         db = fsMod.getFirestore(app); // persistence unavailable; still syncs online
       }
-      this._fb = { db: db, fs: fsMod, unsubs: [] };
-      this.syncStatus = navigator.onLine ? "synced" : "offline";
       var self = this;
+      this._fb = { db: db, fs: fsMod, auth: auth, authMod: authMod, unsubs: {} };
+      // Keep account + tours in step with auth changes (sign-in,
+      // sign-out, another tab). Null is transient during sign-out;
+      // signOutGoogle() immediately signs back in as guest.
+      authMod.onAuthStateChanged(auth, function (u) {
+        if (u) self._handleAuthUser(u);
+      });
+      this.syncStatus = navigator.onLine ? "synced" : "offline";
       global.addEventListener("online", function () {
         self.syncStatus = "synced"; self._emit();
       });
@@ -270,7 +301,159 @@
 
       this.state.activeTourId =
         localStorage.getItem("tourLedger.activeTourId") || null;
-      await this._fbDiscoverTours();
+      try {
+        await this._fbDiscoverTours();
+      } catch (e) {
+        // Discovery needs a collection-group index on members.uid
+        // (see firestore.indexes.json). Without it, joining by code
+        // and syncing still work — only "my tours" auto-discovery
+        // is unavailable. Never fall back to local mode for this.
+        console.warn("Tour discovery unavailable (index missing?)", e);
+      }
+    },
+
+
+    _setAccount: function (user) {
+      if (!user) {
+        this.account = { type: "guest", uid: null, name: "", email: "", photoURL: "" };
+        return;
+      }
+      var google = (user.providerData || []).some(function (p) {
+        return p.providerId === "google.com";
+      });
+      this.account = {
+        type: google ? "google" : "guest",
+        uid: user.uid,
+        name: user.displayName || "",
+        email: user.email || "",
+        photoURL: user.photoURL || "",
+      };
+    },
+
+    // React to an auth user becoming current. Same uid (e.g. guest
+    // just linked Google): only the account label changes, tours stay.
+    // Different uid: drop the previous account's tours/listeners and
+    // rediscover this account's tours.
+    _handleAuthUser: function (user) {
+      // Listener + explicit call can race; share one handling pass.
+      if (this._authPromise && this._authPromiseUid === user.uid) {
+        return this._authPromise;
+      }
+      var self = this;
+      this._authPromiseUid = user.uid;
+      this._authPromise = this._applyAuthUser(user).then(function () {
+        if (self._authPromiseUid === user.uid) self._authPromise = null;
+      });
+      return this._authPromise;
+    },
+
+    _applyAuthUser: async function (user) {
+      var sameUid = user.uid === this.uid;
+      var prevType = this.account.type;
+      this.uid = user.uid;
+      this._setAccount(user);
+      if (sameUid) {
+        if (prevType !== this.account.type) this._emit();
+        return;
+      }
+      this._fbUnsubscribeAll();
+      var active = localStorage.getItem("tourLedger.activeTourId") || null;
+      this.state = emptyState();
+      this.state.activeTourId = active;
+      this._emit();
+      try {
+        await this._fbDiscoverTours();
+      } catch (e) {
+        console.warn("Tour discovery after auth change failed", e);
+      }
+      this._emit();
+    },
+
+    _fbUnsubscribeAll: function () {
+      if (!this._fb) return;
+      var unsubs = this._fb.unsubs || {};
+      Object.keys(unsubs).forEach(function (tourId) {
+        (unsubs[tourId] || []).forEach(function (fn) {
+          try { fn(); } catch (e) { /* already gone */ }
+        });
+      });
+      this._fb.unsubs = {};
+    },
+
+    /* Optional Google sign-in. Guest stays the default.
+       Returns { status, account, warning? }:
+       - "linked":    guest account upgraded in place; uid and all
+                      tours/memberships carry over.
+       - "signed-in": fresh Google sign-in.
+       - "already":   already signed in with Google.
+       - "switched":  that Google account already existed, so we
+                      signed into it instead of linking; tours made
+                      as guest on this device do NOT merge (warning
+                      explains; rejoin by code + claim name covers it).
+       Throws Firebase auth errors (popup closed/blocked etc.) for
+       the UI to present. */
+    signInWithGoogle: async function () {
+      if (this.mode !== "firebase" || !this._fb) {
+        var err = new Error("Google sign-in turns on when group sync is connected.");
+        err.code = "tour-ledger/local-mode";
+        throw err;
+      }
+      var authMod = this._fb.authMod;
+      var auth = this._fb.auth;
+      var provider = new authMod.GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      var current = auth.currentUser;
+
+      if (current && !current.isAnonymous) {
+        await this._handleAuthUser(current);
+        return { status: "already", account: this.authState() };
+      }
+      if (current && current.isAnonymous) {
+        try {
+          var linked = await authMod.linkWithPopup(current, provider);
+          await this._handleAuthUser(linked.user);
+          return { status: "linked", account: this.authState() };
+        } catch (e) {
+          if (e.code !== "auth/credential-already-in-use" &&
+              e.code !== "auth/email-already-in-use" &&
+              e.code !== "auth/account-exists-with-different-credential") {
+            throw e;
+          }
+          var credential =
+            authMod.GoogleAuthProvider.credentialFromError(e);
+          var switched = credential
+            ? await authMod.signInWithCredential(auth, credential)
+            : await authMod.signInWithPopup(auth, provider);
+          await this._handleAuthUser(switched.user);
+          return {
+            status: "switched",
+            account: this.authState(),
+            warning:
+              "This Google account already had its own Tour Ledger " +
+              "identity, so we signed you into it. Tours you created " +
+              "or joined as guest on this device were not merged. " +
+              "To get back into one, join again with its invite code " +
+              "and pick your name.",
+          };
+        }
+      }
+      var fresh = await authMod.signInWithPopup(auth, provider);
+      await this._handleAuthUser(fresh.user);
+      return { status: "signed-in", account: this.authState() };
+    },
+
+    // Sign out of Google and continue as a fresh guest. Google tours
+    // stay safe on the account; they reappear at next Google sign-in.
+    signOutGoogle: async function () {
+      if (this.mode !== "firebase" || !this._fb) {
+        return { status: "local", account: this.authState() };
+      }
+      var authMod = this._fb.authMod;
+      var auth = this._fb.auth;
+      await authMod.signOut(auth);
+      var cred = await authMod.signInAnonymously(auth);
+      await this._handleAuthUser(cred.user);
+      return { status: "guest", account: this.authState() };
     },
 
     _fbDiscoverTours: async function () {
@@ -294,6 +477,9 @@
       Object.keys(tourIds).forEach(function (tourId) {
         self._fbSubscribeTour(tourId);
       });
+      if (!tourIds[this.state.activeTourId]) {
+        this.state.activeTourId = Object.keys(tourIds)[0] || null;
+      }
     },
 
     _fbSubscribeTour: function (tourId) {
@@ -301,7 +487,8 @@
       var db = this._fb.db;
       var self = this;
       if (this._fb.unsubs[tourId]) return;
-      this._fb.unsubs[tourId] = true;
+      var fns = [];
+      this._fb.unsubs[tourId] = fns;
 
       var apply = function (collection, docs) {
         var others = self.state[collection].filter(function (x) {
@@ -311,7 +498,7 @@
         self._emit();
       };
 
-      fs.onSnapshot(fs.doc(db, "tours", tourId), function (d) {
+      fns.push(fs.onSnapshot(fs.doc(db, "tours", tourId), function (d) {
         if (!d.exists()) return;
         var tour = Object.assign({ id: d.id }, d.data());
         var idx = self.state.tours.findIndex(function (t) { return t.id === tourId; });
@@ -319,10 +506,10 @@
         else self.state.tours.push(tour);
         if (!self.state.activeTourId) self.state.activeTourId = tourId;
         self._emit();
-      }, function (err) { console.warn("tour listener", err); });
+      }, function (err) { console.warn("tour listener", err); }));
 
       COLLECTIONS.forEach(function (collection) {
-        fs.onSnapshot(
+        fns.push(fs.onSnapshot(
           fs.collection(db, "tours", tourId, collection),
           function (snap) {
             var docs = [];
@@ -339,7 +526,7 @@
             apply(collection, docs);
           },
           function (err) { console.warn(collection + " listener", err); }
-        );
+        ));
       });
     },
 

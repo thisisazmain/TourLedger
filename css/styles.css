@@ -165,6 +165,12 @@ a { color: var(--teal); }
 .btn-primary { background: var(--teal); border-color: var(--teal); color: #fff; }
 .btn-amber { background: var(--amber); border-color: var(--amber); color: #2b1d05; }
 .btn-danger { background: var(--danger-soft); border-color: transparent; color: var(--danger); }
+.btn-google { background: #fff; border-color: var(--border); color: var(--ink); }
+.g-mark { width: 20px; height: 20px; flex: none; }
+.account-row { display: flex; align-items: center; gap: 12px; }
+.account-row .grow { flex: 1; min-width: 0; }
+.account-row .title { font-weight: 700; }
+img.account-photo { object-fit: cover; }
 .btn-ghost { border-color: transparent; background: transparent; color: var(--teal); min-height: 44px; padding: 8px 10px; }
 .btn-block { width: 100%; }
 .btn-sm { min-height: 40px; padding: 8px 13px; font-size: .9rem; border-radius: 11px; }

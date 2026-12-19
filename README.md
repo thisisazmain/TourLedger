@@ -24,6 +24,9 @@ exactly how much they pay or get back.
 - **Join with a 5-digit invite code** — no account, no password.
   Admin sets a member limit, can turn joining off, regenerate the
   code, and remove members.
+- **Optional Google sign-in** — guest mode is the default; signing
+  in with Google is only for people who want their tours to follow
+  them to any phone. Guest tours carry over when you sign in.
 - **Shared Tour Wallet** — advance contributions, wallet or
   out-of-pocket expenses, equal or custom splits.
 - **"Only me" personal expenses** — recorded in your own summary,
@@ -55,7 +58,8 @@ Money logic is a pure module (`js/money.js`) with Node tests:
 
 ## Privacy
 
-No account login. In local demo mode all data stays on your device.
+No login required — guest mode is the default, Google sign-in is
+optional. In local demo mode all data stays on your device.
 With group sync enabled, tour data lives in the owner's free Firebase
 project and is visible only to that tour's members (security rules in
 `firestore.rules`). The invite code is like a house key — share it

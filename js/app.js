@@ -124,6 +124,108 @@
     if (t) TourStore.logActivity(t.id, type, message, m ? m.name : "");
   }
 
+
+  /* ---------------- account (guest default, Google optional) ---------------- */
+  function googleMark() {
+    return '<svg class="g-mark" viewBox="0 0 48 48" aria-hidden="true">' +
+      '<path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/>' +
+      '<path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.9 1.2 8 3l5.7-5.7C34.3 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>' +
+      '<path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.6 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/>' +
+      '<path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.1 5.6l6.2 5.2C36.9 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>';
+  }
+  function accountCardHtml(context) {
+    var a = TourStore.authState();
+    if (a.type === "google") {
+      var avatar = a.photoURL
+        ? '<img class="avatar account-photo" src="' + esc(a.photoURL) +
+          '" alt="" referrerpolicy="no-referrer">'
+        : '<span class="avatar">' + esc(initials(a.name || a.email)) + "</span>";
+      return '<div class="card"><h2>Account</h2>' +
+        '<div class="account-row">' + avatar +
+        '<span class="grow"><span class="title">' +
+        esc(a.name || "Google account") + "</span>" +
+        '<div class="meta">' + esc(a.email) +
+        " · your tours follow you to any phone</div></span></div>" +
+        '<button type="button" class="btn btn-block" style="margin-top:12px" ' +
+        'data-action="google-signout">Sign out</button></div>';
+    }
+    var label = context === "welcome"
+      ? "Continue with Google" : "Sign in with Google";
+    var note = TourStore.mode === "local"
+      ? "Optional — keeps your tours on any phone. Turns on when group sync is connected; guest mode works fully until then."
+      : "Optional — keeps your tours on any phone. Tours you already made as guest stay with you.";
+    return '<div class="card"><h2>' +
+      (context === "welcome" ? "Keep your tours" : "Account") + "</h2>" +
+      (context === "more"
+        ? '<div class="meta" style="margin-bottom:12px">You are in <strong>guest mode</strong> — no login needed, this device is your identity.</div>'
+        : "") +
+      '<button type="button" class="btn btn-google btn-block" data-action="google-signin">' +
+      googleMark() + label + "</button>" +
+      '<div class="meta" style="margin-top:10px">' + note + "</div></div>";
+  }
+
+  async function googleSignIn() {
+    if (TourStore.mode === "local") {
+      toast("Google sign-in turns on when group sync is connected");
+      return;
+    }
+    try {
+      var result = await TourStore.signInWithGoogle();
+      if (result.status === "switched") {
+        openSheet(
+          "<h2>Signed in with Google</h2>" +
+          '<div class="sub">' + esc(result.warning) + "</div>" +
+          '<button type="button" class="btn btn-primary btn-block" ' +
+          'style="margin-top:16px" data-x="done">Got it</button>',
+          function (root, close) {
+            root.querySelector('[data-x="done"]').addEventListener("click", close);
+          }
+        );
+      } else if (result.status === "already") {
+        toast("Already signed in with Google");
+      } else {
+        toast("Signed in with Google — your tours stay with you");
+      }
+      render();
+    } catch (err) {
+      var code = err && err.code;
+      if (code === "auth/popup-closed-by-user" ||
+          code === "auth/cancelled-popup-request") {
+        toast("Google sign-in cancelled — guest mode still works");
+      } else if (code === "auth/popup-blocked") {
+        toast("Your browser blocked the Google popup. Allow popups and try again.");
+      } else if (code === "auth/network-request-failed") {
+        toast("No connection. Google sign-in needs internet once; guest mode works offline.");
+      } else if (code === "auth/operation-not-allowed") {
+        toast("Google sign-in is not enabled yet in Firebase. Guest mode still works.");
+      } else {
+        console.warn("Google sign-in failed", err);
+        toast("Google sign-in did not work. Guest mode still works.");
+      }
+    }
+  }
+
+  function googleSignOut() {
+    confirmSheet(
+      "Sign out of Google?",
+      "You will continue as guest on this device. Your Google tours " +
+        "will not show until you sign in with Google again. " +
+        "Nothing is deleted.",
+      "Sign out",
+      async function () {
+        try {
+          await TourStore.signOutGoogle();
+          ui.screen = "home";
+          render();
+          toast("Signed out — you are in guest mode");
+        } catch (err) {
+          console.warn("Google sign-out failed", err);
+          toast("Sign-out did not work. Please try again.");
+        }
+      }
+    );
+  }
+
   /* ---------------- toast & sheet ---------------- */
   var toastTimer = null;
   function toast(message, undoFn) {
@@ -275,6 +377,7 @@
       '<input id="join-code" class="code-input" type="text" inputmode="numeric" ' +
       'autocomplete="one-time-code" maxlength="5" placeholder="12345">' +
       '<button type="button" class="btn btn-amber btn-block" style="margin-top:12px" data-action="join-tour">Join tour</button></div>' +
+      accountCardHtml("welcome") +
       (tours.length
         ? '<div class="section-title">Your tours on this device</div><div class="card"><ul class="list">' +
           tours.map(function (t) {
@@ -291,7 +394,9 @@
       '<p class="meta" style="text-align:center">Tour Ledger ' + VERSION +
       (TourStore.mode === "local"
         ? " · Local demo mode (group sync not connected yet)"
-        : " · Group sync on") + "</p></div>";
+        : TourStore.authState().type === "google"
+          ? " · Group sync on · Google account"
+          : " · Group sync on · guest mode") + "</p></div>";
   }
 
   /* ---------------- home ---------------- */
@@ -534,6 +639,8 @@
       stat("My total trip cost", fmt(mine.totalTripCost)) +
       stat(mine.final >= 0 ? "I get back" : "I pay", fmt(Math.abs(mine.final))) +
       "</div></div>" +
+
+      accountCardHtml("more") +
 
       '<div class="card"><div class="card-head"><h2>Advance contributions</h2>' +
       '<button type="button" class="btn btn-ghost btn-sm" data-action="add-contribution">+ Add</button></div>' +
@@ -1533,6 +1640,8 @@
       joinFlow(input ? input.value : "");
     }
     else if (action === "sample-tour") seedSample();
+    else if (action === "google-signin") googleSignIn();
+    else if (action === "google-signout") googleSignOut();
     else if (action === "open-tour") {
       TourStore.setActiveTour(el.dataset.id);
       if (!me()) joinFlow(tour().inviteCode);

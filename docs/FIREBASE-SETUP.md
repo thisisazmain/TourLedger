@@ -33,15 +33,28 @@ No payment method is needed on the free (Spark) plan.
    Access is controlled by the security rules below.
 5. Left menu → **Build → Authentication** → **Get started** →
    **Sign-in method** tab → enable **Anonymous** → Save.
-   (This is the invisible device identity; users never see a login.)
+   (This is the invisible guest identity — joining with an invite
+   code needs no login.)
+   Then also enable **Google** on the same tab → pick a support
+   email → Save. (Optional for travellers: Google sign-in keeps
+   their tours on any phone. Guest tours link over automatically;
+   nobody is forced to log in.)
 6. Left menu → **Build → Firestore Database** → **Create database** →
    choose a location near Bangladesh (e.g. `asia-south1` Mumbai or
    `asia-southeast1` Singapore) → start in **production mode**.
 7. Firestore → **Rules** tab: delete what's there, paste the whole
    contents of `firestore.rules` from this repo, click **Publish**.
-8. Tell Muse it's done. Then we test together: create a tour on one
+8. Firestore → **Indexes** tab → **Single field** → **Add exemption**:
+   collection ID `members`, field path `uid`, enable
+   **Collection group** scope (ascending). This is required for
+   "my tours" discovery (finding your tours on a new phone /
+   after Google sign-in); without it that query is rejected.
+   (`firestore.indexes.json` in this repo records the same index.)
+9. Tell Muse it's done. Then we test together: create a tour on one
    phone/browser, join with the 5-digit code on another, add an
    expense offline on one, go online, and watch it appear on both.
+   Also test optional Google sign-in: sign in from More → Account
+   and confirm the same tours are still there.
 
 ## Free-plan limits (plenty for tour groups)
 

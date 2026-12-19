@@ -7,7 +7,7 @@
 (function () {
   "use strict";
 
-  var VERSION = "v1.0.0-dev";
+  var VERSION = "v1.0.0";
   var CATEGORIES = [
     { name: "Food", icon: "🍛" },
     { name: "Transport", icon: "🚌" },

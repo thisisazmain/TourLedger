@@ -5,7 +5,7 @@
  * open, fresh copy fetched in the background for next time), so users
  * are never stranded on an old version.
  */
-const CACHE_NAME = "tour-ledger-v1.0.0-dev";
+const CACHE_NAME = "tour-ledger-v1.0.0";
 const SHELL = [
   "./",
   "./index.html",

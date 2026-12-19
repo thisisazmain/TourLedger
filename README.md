@@ -9,12 +9,12 @@ online, changes sync to the whole group. Everyone can see what was
 spent, by whom, and how much — and at trip end each person sees
 exactly how much they pay or get back.
 
-> Status: private development, **UI preview stage (v1.0.0-dev)**.
-> The redesigned app runs fully in local demo mode on one device.
-> Group sync code is ready and turns on after the one-time free
-> Firebase setup in [docs/FIREBASE-SETUP.md](docs/FIREBASE-SETUP.md).
-> No public live link yet. Preview instructions:
-> [docs/PREVIEW.md](docs/PREVIEW.md).
+**Live app: https://thisisazmain.github.io/TourLedger/**
+
+Install it like an app: open the link on your phone, then
+**Add to Home Screen** (Android Chrome: menu → Install app;
+iPhone Safari: Share → Add to Home Screen). It opens full-screen,
+works offline, and syncs to your group when you are back online.
 
 ## What it does
 

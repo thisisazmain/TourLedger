@@ -1,45 +1,23 @@
 /**
- * Service worker — offline cache for Tour Ledger.
- *
- * Strategy:
- *   - Pre-cache the app shell (HTML, CSS, JS, manifest, icons) on install.
- *   - On fetch: serve from cache first, fall back to network.
- *   - Successful network responses for GET requests are cached for next time.
- *
- * Bumping CACHE_NAME invalidates the old cache and forces a refresh after
- * we deploy.
+ * Tour Ledger service worker — offline app shell.
+ * Relative paths only, so it works on GitHub Pages subpaths.
+ * Strategy: stale-while-revalidate for the app shell (instant offline
+ * open, fresh copy fetched in the background for next time), so users
+ * are never stranded on an old version.
  */
-
-const CACHE_NAME = "TourLedger-v3";
+const CACHE_NAME = "tour-ledger-v1.0.0-dev";
 const SHELL = [
-  "/",
-  "/index.html",
-  "/css/styles.css",
-  "/js/models.js",
-  "/js/storage.js",
-  "/js/settlement.js",
-  "/js/ui.js",
-  "/pages/tours.js",
-  "/pages/dashboard.html",
-  "/pages/dashboard.js",
-  "/pages/members.html",
-  "/pages/members.js",
-  "/pages/contributions.html",
-  "/pages/contributions.js",
-  "/pages/expenses.html",
-  "/pages/expenses.js",
-  "/pages/settlement.html",
-  "/pages/settlement.js",
-  "/pages/timeline.html",
-  "/pages/timeline.js",
-  "/pages/export.html",
-  "/pages/export.js",
-  "/pages/tour-settings.html",
-  "/pages/tour-settings.js",
-  "/manifest.json",
-  "/assets/icon.svg",
-  "/assets/icon-192.png",
-  "/assets/icon-512.png",
+  "./",
+  "./index.html",
+  "./css/styles.css",
+  "./js/money.js",
+  "./js/firebase-config.js",
+  "./js/store.js",
+  "./js/app.js",
+  "./manifest.json",
+  "./assets/icon.svg",
+  "./assets/icon-192.png",
+  "./assets/icon-512.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -51,35 +29,38 @@ self.addEventListener("install", (event) => {
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k))
+        )
       )
-    )
+      .then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET") return;
+  const url = new URL(req.url);
+  // Never cache Firebase/Google API traffic; Firestore handles its own
+  // offline persistence.
+  if (url.origin !== self.location.origin) return;
 
   event.respondWith(
-    caches.match(req).then((cached) => {
-      if (cached) return cached;
-      return fetch(req)
+    caches.match(req, { ignoreSearch: true }).then((cached) => {
+      const network = fetch(req)
         .then((res) => {
-          // Only cache successful, basic responses.
-          if (res && res.status === 200 && res.type === "basic") {
+          if (res && res.status === 200) {
             const copy = res.clone();
             caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
           }
           return res;
         })
-        .catch(() => {
-          // Offline & not in cache: show a tiny fallback for navigations.
-          if (req.mode === "navigate") return caches.match("/index.html");
-        });
+        .catch(() => cached);
+      // Serve cache instantly when we have it; refresh in background.
+      return cached || network;
     })
   );
 });

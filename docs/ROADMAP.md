@@ -1,25 +1,41 @@
 # Tour Ledger — Roadmap
 
-Order agreed 2026-12-19: private first, rename and reorganize the
-repository, then fix features/code, then publish.
+Order agreed 2026-12-19: private first, rename/reorganize, understand
+and finalize the spec, build, show the UI before pushing, then publish.
+Spec: offline-first group app, so easy it never feels like work.
 
 ## Done
 
 - [x] Full audit of the original code (money logic verified in tests)
-- [x] Renamed app/repo: Tour Expense Manager → **Tour Ledger** (`TourLedger`)
+- [x] Renamed app/repo: Tour Expense Manager → **Tour Ledger** (`TourLedger`), repo private
 - [x] README, MIT license, .gitignore, this roadmap
+- [x] Spec v1 finalized with owner (invite code, permissions,
+      cross-check flags, member limit, trip-end by admin, custom
+      splits, personal expenses, leftover return, English, redesign)
+- [x] **v1.0.0-dev UI preview build (local, not pushed):**
+  - [x] Professional redesign, bottom nav Home/Expenses/+/Settlement/More
+  - [x] Quick-add <10s, amount first, category chips, Group/Only-me,
+        smart defaults, undo toast
+  - [x] Relative paths everywhere (GitHub Pages subpath safe),
+        installable PWA, offline service worker, version label
+  - [x] Tours, 5-digit invite code join, member limit + joining
+        on/off, regenerate code, remove member (money records kept)
+  - [x] Contributions add/edit, expenses group/personal/custom split,
+        edit/delete own only (admin any), who added/edited, flags
+  - [x] Dashboard, My Summary, settlement with proportional leftover
+        return, copy payment numbers, mark paid, end/reopen trip
+  - [x] Money module + 11 Node tests passing
+  - [x] Sample Cox's Bazar tour for preview (`?demo=1`)
+  - [x] Firebase sync code + `firestore.rules` + setup guide
+        (unproven until a real Firebase project is connected)
 
-## Next — fix into a usable app
+## Next
 
-- [ ] Relative paths everywhere so the app opens from a live link
-      (GitHub Pages subpath) and installs on a phone
-- [ ] Member-delete rule: block deleting a member with money activity
-- [ ] Leftover wallet cash shown clearly in settlement (who gets it back)
-- [ ] Fix negative money formatting (`৳-,100.00`)
-- [ ] Edit contributions; mark settlement payments as paid
-- [ ] Basic validation: amount above 0, sane dates, no duplicate members
-- [ ] Backup export/import file (data currently lives in one browser only)
-- [ ] Service-worker update flow + visible version label
+- [ ] Owner reviews UI preview; design/feature corrections
+- [ ] Owner creates free Firebase project (docs/FIREBASE-SETUP.md),
+      paste config, publish rules
+- [ ] Two-device offline→online sync proof; fix what it reveals
+- [ ] Push to private repo (only after owner sees UI)
 
 ## Then — publish
 
@@ -29,5 +45,5 @@ repository, then fix features/code, then publish.
 
 ## Later (decide separately)
 
-- Same tour on multiple phones (needs an online account/backend)
-- Custom/unequal splits, per-category budgets, redesign, dark mode
+- Receipt photos, itinerary/checklist, per-category budgets,
+  Bangla language, dark mode, multi-currency, store listings

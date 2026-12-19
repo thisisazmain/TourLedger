@@ -1,25 +1,15 @@
 {
   "name": "Tour Ledger",
   "short_name": "Tour Ledger",
-  "description": "Manage tour finances for small groups of friends — advances, expenses, settlement, offline.",
-  "start_url": "/index.html",
-  "scope": "/",
+  "description": "Group tour money, settled clearly. Offline-first shared tour budgets, wallet contributions, expenses and settlement in BDT.",
+  "start_url": ".",
+  "scope": ".",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f4f6fb",
-  "theme_color": "#2563eb",
+  "background_color": "#f6f4ee",
+  "theme_color": "#0e6b5c",
   "icons": [
-    {
-      "src": "/assets/icon-192.png",
-      "sizes": "192x192",
-      "type": "image/png",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "/assets/icon-512.png",
-      "sizes": "512x512",
-      "type": "image/png",
-      "purpose": "any maskable"
-    }
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
   ]
 }

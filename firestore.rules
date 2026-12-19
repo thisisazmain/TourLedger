@@ -1,0 +1,110 @@
+rules_version = '2';
+
+// Tour Ledger security rules (spec v1).
+// - No passwords: devices sign in anonymously; member doc id == uid.
+// - Only tour members can read a tour. Everyone can add entries;
+//   edit/delete only own entries; admin can fix anything.
+// - Joining: anyone with the 5-digit code can look it up (get only,
+//   never list) and create their own member doc while joining is open.
+//   Member limit is enforced by the app; rules cannot count a
+//   collection, so a determined person with the code could join past
+//   the limit — admin can remove them and turn joining off.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function tourData(tourId) {
+      return get(/databases/$(database)/documents/tours/$(tourId)).data;
+    }
+    function isMember(tourId) {
+      return signedIn() &&
+        exists(/databases/$(database)/documents/tours/$(tourId)/members/$(request.auth.uid));
+    }
+    function isAdmin(tourId) {
+      return signedIn() && tourData(tourId).adminUid == request.auth.uid;
+    }
+    function tourOpen(tourId) {
+      return tourData(tourId).ended != true;
+    }
+    function ownEntry() {
+      return resource.data.createdByUid == request.auth.uid;
+    }
+    function createsOwn() {
+      return request.resource.data.createdByUid == request.auth.uid;
+    }
+    // Flagging ("Check this") is allowed for any member, but only the
+    // flag fields may change — never the money.
+    function flagOnlyUpdate() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['flagged', 'updatedByUid', 'updatedByMemberId',
+                  'updatedByName', 'updatedAt']);
+    }
+
+    // Invite-code lookup: get by exact code only, no listing/enumeration
+    // via queries. Admin of that tour writes it.
+    match /inviteCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() &&
+        request.resource.data.adminUid == request.auth.uid;
+      allow delete: if signedIn() &&
+        resource.data.adminUid == request.auth.uid;
+    }
+
+    match /tours/{tourId} {
+      // Creator creates the tour as its admin.
+      allow create: if signedIn() &&
+        request.resource.data.adminUid == request.auth.uid;
+      // Members read; a joiner who knows the tour id via the code may
+      // read the tour doc to check joining/limit before joining.
+      allow get: if signedIn();
+      allow list: if false;
+      allow update, delete: if isAdmin(tourId);
+
+      match /members/{memberId} {
+        allow read: if isMember(tourId) || isAdmin(tourId) ||
+          // joiner checking names/limit before joining
+          (signedIn() && tourData(tourId).joiningOpen == true);
+        // Join: create only your own member doc, only while joining
+        // is open. Admin may add placeholder members (no uid yet).
+        allow create: if signedIn() && (
+          (memberId == request.auth.uid &&
+            request.resource.data.uid == request.auth.uid &&
+            tourData(tourId).joiningOpen == true) ||
+          isAdmin(tourId)
+        );
+        // Edit own profile; admin edits/removes anyone. Claiming a
+        // placeholder name: uid goes from null to the claimer.
+        allow update: if isAdmin(tourId) ||
+          (memberId == request.auth.uid) ||
+          (resource.data.uid == null &&
+            request.resource.data.uid == request.auth.uid &&
+            tourData(tourId).joiningOpen == true);
+        allow delete: if isAdmin(tourId);
+      }
+
+      match /{collection}/{docId} {
+        allow read: if isMember(tourId);
+        allow create: if isMember(tourId) && createsOwn() &&
+          (tourOpen(tourId) || collection == 'activity');
+        allow update: if isMember(tourId) && (
+          isAdmin(tourId) ||
+          (ownEntry() && tourOpen(tourId)) ||
+          flagOnlyUpdate() ||
+          collection == 'payments'
+        );
+        allow delete: if isMember(tourId) &&
+          (isAdmin(tourId) || (ownEntry() && tourOpen(tourId)));
+      }
+    }
+
+    // Member discovery for "my tours": collection-group query on
+    // members where uid == mine.
+    match /{path=**}/members/{memberId} {
+      allow read: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}

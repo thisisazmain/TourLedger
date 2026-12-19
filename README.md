@@ -2,55 +2,78 @@
 
 **Group tour money, settled clearly.**
 
-Tour Ledger is a free, offline-first web app (PWA) for managing a small
-group's tour budget in Bangladeshi Taka (BDT): who contributed to the
-shared wallet, what was spent, who shared each expense, and exactly who
-pays whom at the end.
+Tour Ledger is a free, offline-first group app for managing a tour
+budget in Bangladeshi Taka (BDT). Anyone in the travelling group can
+add expenses offline on their own phone in seconds; when a phone comes
+online, changes sync to the whole group. Everyone can see what was
+spent, by whom, and how much — and at trip end each person sees
+exactly how much they pay or get back.
 
-> Status: private development. The app is being fixed and finished before
-> its first public release. There is no public live link yet.
+> Status: private development, **UI preview stage (v1.0.0-dev)**.
+> The redesigned app runs fully in local demo mode on one device.
+> Group sync code is ready and turns on after the one-time free
+> Firebase setup in [docs/FIREBASE-SETUP.md](docs/FIREBASE-SETUP.md).
+> No public live link yet. Preview instructions:
+> [docs/PREVIEW.md](docs/PREVIEW.md).
 
 ## What it does
 
-- Create tours with destination, dates, and an expected budget
-- Add members with phone and bKash / Nagad / Rocket numbers
-- Record advance contributions into a shared Tour Wallet
-- Record expenses by category, paid from the wallet or out-of-pocket by
-  a member, split equally among the members who shared them
-- Dashboard with wallet balance, budget-used bar, and recent expenses
-- Settlement page showing the full math for every member
-  (contribution + paid − share = net) and the minimum who-pays-whom list
-- Activity timeline and a printable tour summary
-- Works offline after the first load; installable on a phone home screen
+- **Quick-add in under 10 seconds** — big + button, amount first,
+  tap a category, Save. Only amount + category required; smart
+  defaults for payer, split, and date.
+- **Join with a 5-digit invite code** — no account, no password.
+  Admin sets a member limit, can turn joining off, regenerate the
+  code, and remove members.
+- **Shared Tour Wallet** — advance contributions, wallet or
+  out-of-pocket expenses, equal or custom splits.
+- **"Only me" personal expenses** — recorded in your own summary,
+  never split, never in group settlement.
+- **Cross-checking** — every entry shows who added/edited it; anyone
+  can flag "Check this"; full activity history. Edit/delete only your
+  own entries; admin can fix anything.
+- **Clear settlement** — leftover wallet money returns to the members
+  who gave it (proportionally, as its own line), then minimum
+  who-pays-whom payments with bKash/Nagad/Rocket copy buttons and
+  mark-paid. Admin marks the trip ended if needed; reopening allowed.
+- **My Summary** — I gave, my share, only-me spending, my total trip
+  cost, my final pay/get-back.
+- **Offline-first PWA** — installable on Android/iPhone home screen,
+  relative paths (GitHub Pages subpath safe), backup export/import.
 
 ## How the money works
 
-1. Members deposit money into the shared Tour Wallet (contributions).
-2. Each expense is paid either from the wallet or out-of-pocket by one
-   member, and split equally among its participants.
-3. Net balance per member = contribution + out-of-pocket paid − share.
-   Positive means they should receive money; negative means they owe.
+1. Members give advance money into the shared Tour Wallet.
+2. Group expenses are paid from the wallet or out-of-pocket, split
+   equally (or by custom amounts) among participants.
+3. Net = contribution + out-of-pocket paid − share.
+4. Leftover wallet money returns to contributors in proportion to
+   what each gave; the rest settles member-to-member with the minimum
+   number of payments.
+
+Money logic is a pure module (`js/money.js`) with Node tests:
+`node tests/money.test.js`.
 
 ## Privacy
 
-All data stays on your own device (browser local storage). There is no
-account, no server, and nothing is uploaded anywhere.
+No account login. In local demo mode all data stays on your device.
+With group sync enabled, tour data lives in the owner's free Firebase
+project and is visible only to that tour's members (security rules in
+`firestore.rules`). The invite code is like a house key — share it
+only with your group. Payment numbers are optional.
 
 ## Run it locally
 
-Serve this folder with any static file server, for example:
-
 ```bash
 python3 -m http.server 8000
+# open http://localhost:8000/?demo=1  for the sample tour
 ```
-
-Then open `http://localhost:8000` in your browser.
 
 ## Tech
 
-Plain HTML, CSS, and JavaScript — no build step, no dependencies.
-`js/` holds the data models, storage layer, settlement engine, and shared
-UI helpers; `pages/` holds one HTML/JS pair per screen.
+Plain HTML, CSS, and JavaScript — no build step. `js/money.js` (pure
+settlement logic), `js/store.js` (local/Firebase data layer),
+`js/app.js` (UI). Firebase modular SDK is loaded from Google's CDN
+only when a config is present in `js/firebase-config.js`.
 
 ## Roadmap
 

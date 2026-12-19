@@ -1,0 +1,425 @@
+/**
+ * Tour Ledger — data layer.
+ *
+ * One API, two modes:
+ *  - Local demo mode (no Firebase config): everything in localStorage,
+ *    fully functional offline on one device. Invite codes join tours
+ *    stored on this device (for preview/testing).
+ *  - Firebase mode (js/firebase-config.js filled in): anonymous device
+ *    identity (no password ever), Firestore offline persistence +
+ *    realtime listeners, so offline changes sync to the whole group
+ *    when a phone comes online. Member document id = anonymous uid,
+ *    which is what firestore.rules checks.
+ *
+ * State shape (both modes):
+ *   { tours, members, contributions, expenses, activity, payments,
+ *     meByTour: { tourId: memberId }, activeTourId }
+ */
+(function (global) {
+  "use strict";
+
+  var LOCAL_KEY = "tourLedger.v1";
+  var OLD_KEY = "tourExpenseManager.v1"; // pre-rename app, migrated once
+  var COLLECTIONS = ["members", "contributions", "expenses", "activity", "payments"];
+
+  function uid() {
+    return (
+      Date.now().toString(36) + Math.random().toString(36).slice(2, 10)
+    );
+  }
+  function nowIso() {
+    return new Date().toISOString();
+  }
+  function emptyState() {
+    return {
+      tours: [],
+      members: [],
+      contributions: [],
+      expenses: [],
+      activity: [],
+      payments: [],
+      meByTour: {},
+      activeTourId: null,
+    };
+  }
+
+  var Store = {
+    mode: "local",
+    uid: null, // device identity (local) or anonymous Firebase uid
+    syncStatus: "local", // local | synced | pending | offline
+    state: emptyState(),
+    _onChange: null,
+    _fb: null,
+
+    onChange: function (fn) {
+      this._onChange = fn;
+    },
+    _emit: function () {
+      if (this._onChange) this._onChange(this.state);
+    },
+
+    /* ---------------- init ---------------- */
+    init: async function () {
+      var config = global.TOUR_LEDGER_FIREBASE_CONFIG;
+      if (config && config.apiKey && config.projectId) {
+        try {
+          await this._initFirebase(config);
+          this.mode = "firebase";
+          return this.mode;
+        } catch (err) {
+          console.warn("Firebase init failed, falling back to local mode.", err);
+        }
+      }
+      this._initLocal();
+      this.mode = "local";
+      return this.mode;
+    },
+
+    /* ---------------- local mode ---------------- */
+    _initLocal: function () {
+      this.uid = localStorage.getItem("tourLedger.deviceId");
+      if (!this.uid) {
+        this.uid = "dev-" + uid();
+        localStorage.setItem("tourLedger.deviceId", this.uid);
+      }
+      try {
+        var raw = localStorage.getItem(LOCAL_KEY);
+        if (raw) {
+          this.state = Object.assign(emptyState(), JSON.parse(raw));
+          return;
+        }
+      } catch (e) { /* fall through to migration/empty */ }
+      this.state = this._migrateOld() || emptyState();
+      this._persistLocal();
+    },
+
+    _migrateOld: function () {
+      try {
+        var raw = localStorage.getItem(OLD_KEY);
+        if (!raw) return null;
+        var old = JSON.parse(raw);
+        if (!old.tours || old.tours.length === 0) return null;
+        var s = emptyState();
+        var self = this;
+        s.tours = old.tours.map(function (t) {
+          return {
+            id: t.id, name: t.name, destination: t.destination || "",
+            startDate: t.startDate || "", endDate: t.endDate || "",
+            budget: Number(t.expectedBudget) || 0,
+            inviteCode: String(Math.floor(10000 + Math.random() * 90000)),
+            joiningOpen: true, memberLimit: 0,
+            adminUid: self.uid, adminMemberId: null,
+            ended: false, createdAt: t.createdAt || nowIso(),
+          };
+        });
+        s.members = (old.members || []).map(function (m) {
+          return {
+            id: m.id, tourId: m.tourId, name: m.name, phone: m.phone || "",
+            bkash: m.bkashNumber || "", nagad: m.nagadNumber || "",
+            rocket: m.rocketNumber || "", uid: null, role: "member",
+            access: true, joinedAt: nowIso(),
+          };
+        });
+        s.contributions = (old.contributions || []).map(function (c) {
+          return {
+            id: c.id, tourId: c.tourId, memberId: c.memberId,
+            amount: Number(c.amount) || 0, date: c.date || "",
+            note: c.note || "", createdByUid: self.uid,
+            createdByName: "", updatedByUid: self.uid, updatedByName: "",
+            createdAt: nowIso(), updatedAt: nowIso(),
+          };
+        });
+        s.expenses = (old.expenses || []).map(function (e) {
+          return {
+            id: e.id, tourId: e.tourId, title: e.title,
+            amount: Number(e.amount) || 0, category: e.category || "Other",
+            kind: "group",
+            payerType: e.paidFromWallet === false ? "member" : "wallet",
+            payerMemberId: e.paidBy || null, ownerMemberId: null,
+            participants: e.participants || [], customSplit: null,
+            date: e.date || "", note: e.notes || "",
+            createdByUid: self.uid, createdByName: "",
+            updatedByUid: self.uid, updatedByName: "",
+            createdAt: nowIso(), updatedAt: nowIso(), flagged: null,
+          };
+        });
+        s.activeTourId = s.tours[0] ? s.tours[0].id : null;
+        return s;
+      } catch (e) {
+        return null;
+      }
+    },
+
+    _persistLocal: function () {
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(this.state));
+      } catch (e) {
+        console.warn("Could not save locally (storage full?).", e);
+      }
+    },
+
+    /* ---------------- generic mutations ---------------- */
+    // collection: 'tours' or one of COLLECTIONS. obj must have id (+tourId).
+    save: function (collection, obj) {
+      var list = this.state[collection];
+      var idx = list.findIndex(function (x) { return x.id === obj.id; });
+      if (idx >= 0) list[idx] = obj;
+      else list.push(obj);
+      if (this.mode === "firebase") this._fbSave(collection, obj);
+      else this._persistLocal();
+      this._emit();
+      return obj;
+    },
+
+    remove: function (collection, id) {
+      var obj = this.state[collection].find(function (x) { return x.id === id; });
+      this.state[collection] = this.state[collection].filter(function (x) {
+        return x.id !== id;
+      });
+      if (this.mode === "firebase" && obj) this._fbRemove(collection, obj);
+      else this._persistLocal();
+      this._emit();
+    },
+
+    setActiveTour: function (tourId) {
+      this.state.activeTourId = tourId;
+      if (this.mode === "local") this._persistLocal();
+      else localStorage.setItem("tourLedger.activeTourId", tourId || "");
+      this._emit();
+    },
+
+    setMe: function (tourId, memberId) {
+      this.state.meByTour[tourId] = memberId;
+      if (this.mode === "local") this._persistLocal();
+      this._emit();
+    },
+
+    logActivity: function (tourId, type, message, actorName) {
+      var entry = {
+        id: uid(), tourId: tourId, type: type, message: message,
+        actorName: actorName || "", createdByUid: this.uid,
+        createdAt: nowIso(),
+      };
+      this.state.activity.push(entry);
+      if (this.state.activity.length > 1000) {
+        this.state.activity = this.state.activity.slice(-1000);
+      }
+      if (this.mode === "firebase") this._fbSave("activity", entry);
+      else this._persistLocal();
+      return entry;
+    },
+
+    /* ---------------- join by invite code ---------------- */
+    // Returns { tour } or throws Error with a plain-language message.
+    // The caller then creates/picks the member (createMember below).
+    findTourByCode: async function (code) {
+      code = String(code || "").trim();
+      if (!/^\d{5}$/.test(code)) throw new Error("Enter the 5-digit invite code.");
+      if (this.mode === "firebase") return this._fbFindTourByCode(code);
+      var tour = this.state.tours.find(function (t) {
+        return t.inviteCode === code;
+      });
+      if (!tour) throw new Error("No tour found with that code on this device.");
+      return tour;
+    },
+
+    checkJoinable: function (tour) {
+      if (!tour.joiningOpen) throw new Error("Joining is turned off for this tour. Ask the admin to turn it on.");
+      var count = this.state.members.filter(function (m) {
+        return m.tourId === tour.id && m.access !== false;
+      }).length;
+      if (tour.memberLimit > 0 && count >= tour.memberLimit) {
+        throw new Error("This tour is full (" + tour.memberLimit + " members). Ask the admin to raise the limit.");
+      }
+    },
+
+    /* ---------------- Firebase mode ----------------
+       Unproven until a real Firebase project is connected (see
+       docs/FIREBASE-SETUP.md). Written against the modular SDK v11. */
+    _initFirebase: async function (config) {
+      var V = "11.0.2";
+      var base = "https://www.gstatic.com/firebasejs/" + V + "/";
+      var appMod = await import(base + "firebase-app.js");
+      var authMod = await import(base + "firebase-auth.js");
+      var fsMod = await import(base + "firebase-firestore.js");
+
+      var app = appMod.initializeApp(config);
+      var auth = authMod.getAuth(app);
+      var cred = await authMod.signInAnonymously(auth);
+      this.uid = cred.user.uid;
+
+      var db;
+      try {
+        db = fsMod.initializeFirestore(app, {
+          localCache: fsMod.persistentLocalCache({
+            tabManager: fsMod.persistentMultipleTabManager(),
+          }),
+        });
+      } catch (e) {
+        db = fsMod.getFirestore(app); // persistence unavailable; still syncs online
+      }
+      this._fb = { db: db, fs: fsMod, unsubs: [] };
+      this.syncStatus = navigator.onLine ? "synced" : "offline";
+      var self = this;
+      global.addEventListener("online", function () {
+        self.syncStatus = "synced"; self._emit();
+      });
+      global.addEventListener("offline", function () {
+        self.syncStatus = "offline"; self._emit();
+      });
+
+      this.state.activeTourId =
+        localStorage.getItem("tourLedger.activeTourId") || null;
+      await this._fbDiscoverTours();
+    },
+
+    _fbDiscoverTours: async function () {
+      var fs = this._fb.fs;
+      var db = this._fb.db;
+      var self = this;
+      // Tours I belong to: member docs are keyed by uid.
+      var q = fs.query(
+        fs.collectionGroup(db, "members"),
+        fs.where("uid", "==", this.uid)
+      );
+      var snap = await fs.getDocs(q);
+      var tourIds = {};
+      snap.forEach(function (d) {
+        var m = d.data();
+        if (m.tourId) {
+          tourIds[m.tourId] = true;
+          self.state.meByTour[m.tourId] = d.id;
+        }
+      });
+      Object.keys(tourIds).forEach(function (tourId) {
+        self._fbSubscribeTour(tourId);
+      });
+    },
+
+    _fbSubscribeTour: function (tourId) {
+      var fs = this._fb.fs;
+      var db = this._fb.db;
+      var self = this;
+      if (this._fb.unsubs[tourId]) return;
+      this._fb.unsubs[tourId] = true;
+
+      var apply = function (collection, docs) {
+        var others = self.state[collection].filter(function (x) {
+          return x.tourId !== tourId;
+        });
+        self.state[collection] = others.concat(docs);
+        self._emit();
+      };
+
+      fs.onSnapshot(fs.doc(db, "tours", tourId), function (d) {
+        if (!d.exists()) return;
+        var tour = Object.assign({ id: d.id }, d.data());
+        var idx = self.state.tours.findIndex(function (t) { return t.id === tourId; });
+        if (idx >= 0) self.state.tours[idx] = tour;
+        else self.state.tours.push(tour);
+        if (!self.state.activeTourId) self.state.activeTourId = tourId;
+        self._emit();
+      }, function (err) { console.warn("tour listener", err); });
+
+      COLLECTIONS.forEach(function (collection) {
+        fs.onSnapshot(
+          fs.collection(db, "tours", tourId, collection),
+          function (snap) {
+            var docs = [];
+            var pending = false;
+            snap.forEach(function (d) {
+              if (d.metadata.hasPendingWrites) pending = true;
+              docs.push(Object.assign({ id: d.id }, d.data()));
+            });
+            self.syncStatus = !navigator.onLine
+              ? "offline"
+              : pending
+                ? "pending"
+                : "synced";
+            apply(collection, docs);
+          },
+          function (err) { console.warn(collection + " listener", err); }
+        );
+      });
+    },
+
+    _fbDocRef: function (collection, obj) {
+      var fs = this._fb.fs;
+      var db = this._fb.db;
+      if (collection === "tours") return fs.doc(db, "tours", obj.id);
+      return fs.doc(db, "tours", obj.tourId, collection, obj.id);
+    },
+
+    _fbSave: function (collection, obj) {
+      var fs = this._fb.fs;
+      var data = Object.assign({}, obj);
+      delete data.id;
+      var self = this;
+      this.syncStatus = navigator.onLine ? "pending" : "offline";
+      fs.setDoc(this._fbDocRef(collection, obj), data, { merge: true })
+        .then(function () {
+          if (navigator.onLine) self.syncStatus = "synced";
+          self._emit();
+        })
+        .catch(function (err) { console.warn("Firestore save failed", err); });
+
+      if (collection === "tours" && obj.inviteCode) {
+        // Invite-code lookup doc: code -> tour. Rules allow get-by-code
+        // for signed-in (anonymous) devices, never listing.
+        fs.setDoc(fs.doc(this._fb.db, "inviteCodes", obj.inviteCode), {
+          tourId: obj.id,
+          joiningOpen: !!obj.joiningOpen,
+          adminUid: obj.adminUid,
+          updatedAt: nowIso(),
+        }, { merge: true }).catch(function (err) {
+          console.warn("invite code save failed", err);
+        });
+        this._fbSubscribeTour(obj.id);
+      }
+    },
+
+    _fbRemove: function (collection, obj) {
+      var fs = this._fb.fs;
+      fs.deleteDoc(this._fbDocRef(collection, obj)).catch(function (err) {
+        console.warn("Firestore delete failed", err);
+      });
+    },
+
+    _fbFindTourByCode: async function (code) {
+      var fs = this._fb.fs;
+      var db = this._fb.db;
+      var codeSnap = await fs.getDoc(fs.doc(db, "inviteCodes", code));
+      if (!codeSnap.exists()) throw new Error("No tour found with that code.");
+      var tourId = codeSnap.data().tourId;
+      var tourSnap = await fs.getDoc(fs.doc(db, "tours", tourId));
+      if (!tourSnap.exists()) throw new Error("That tour no longer exists.");
+      var tour = Object.assign({ id: tourSnap.id }, tourSnap.data());
+      // Load current members so the limit check and name picker work.
+      var membersSnap = await fs.getDocs(
+        fs.collection(db, "tours", tourId, "members")
+      );
+      var members = [];
+      membersSnap.forEach(function (d) {
+        members.push(Object.assign({ id: d.id }, d.data()));
+      });
+      var others = this.state.members.filter(function (m) {
+        return m.tourId !== tourId;
+      });
+      this.state.members = others.concat(members);
+      var idx = this.state.tours.findIndex(function (t) { return t.id === tourId; });
+      if (idx >= 0) this.state.tours[idx] = tour;
+      else this.state.tours.push(tour);
+      return tour;
+    },
+
+    // After joining/creating in Firebase mode, start listening.
+    watchTour: function (tourId) {
+      if (this.mode === "firebase") this._fbSubscribeTour(tourId);
+    },
+
+    newId: uid,
+    nowIso: nowIso,
+  };
+
+  global.TourStore = Store;
+})(window);

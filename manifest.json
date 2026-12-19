@@ -1,6 +1,6 @@
 {
-  "name": "Tour Expense Manager",
-  "short_name": "Tour Expense",
+  "name": "Tour Ledger",
+  "short_name": "Tour Ledger",
   "description": "Manage tour finances for small groups of friends — advances, expenses, settlement, offline.",
   "start_url": "/index.html",
   "scope": "/",

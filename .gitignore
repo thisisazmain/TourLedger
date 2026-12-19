@@ -1,0 +1,13 @@
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Logs and local data
+*.log
+*.local.json
+
+# Dependencies / build output (none today; kept for safety)
+node_modules/
+dist/

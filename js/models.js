@@ -1,5 +1,5 @@
 /**
- * Data Models for Tour Expense Manager
+ * Data Models for Tour Ledger
  *
  * Version 1 uses LocalStorage. The shapes here are intentionally close to
  * what a Firestore document would look like so that future versions can swap

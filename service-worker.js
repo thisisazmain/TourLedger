@@ -1,5 +1,5 @@
 /**
- * Service worker — offline cache for Tour Expense Manager.
+ * Service worker — offline cache for Tour Ledger.
  *
  * Strategy:
  *   - Pre-cache the app shell (HTML, CSS, JS, manifest, icons) on install.
@@ -10,7 +10,7 @@
  * we deploy.
  */
 
-const CACHE_NAME = "tour-expense-manager-v3";
+const CACHE_NAME = "TourLedger-v3";
 const SHELL = [
   "/",
   "/index.html",

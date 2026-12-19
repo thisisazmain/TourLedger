@@ -1,5 +1,5 @@
 /**
- * LocalStorage layer for Tour Expense Manager.
+ * LocalStorage layer for Tour Ledger.
  *
  * The whole point of this module is to keep page code from touching
  * localStorage directly. If we later swap to Firebase, we replace THIS file

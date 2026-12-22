@@ -1,4 +1,4 @@
-# Tour Ledger
+# Tour Ledger — Group Trip Expense Tracker for BDT
 
 **Group tour money, settled clearly.**
 
@@ -86,3 +86,5 @@ See [docs/ROADMAP.md](docs/ROADMAP.md).
 ## License
 
 [MIT](LICENSE) © Azmain Abdur Siddiky
+
+Made by [thisisazmain](https://github.com/thisisazmain).

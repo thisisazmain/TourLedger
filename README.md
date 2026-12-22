@@ -16,6 +16,9 @@ Install it like an app: open the link on your phone, then
 iPhone Safari: Share → Add to Home Screen). It opens full-screen,
 works offline, and syncs to your group when you are back online.
 
+<p align="center"><img src="docs/screenshots/tour-ledger-home.png" alt="Tour Ledger group trip expense dashboard in BDT" width="280"> <img src="docs/screenshots/tour-ledger-settlement.png" alt="Tour Ledger settlement showing who pays whom at trip end" width="280"></p>
+<p align="center"><em>Sample demo data.</em></p>
+
 ## What it does
 
 - **Quick-add in under 10 seconds** — big + button, amount first,
@@ -82,6 +85,23 @@ only when a config is present in `js/firebase-config.js`.
 ## Roadmap
 
 See [docs/ROADMAP.md](docs/ROADMAP.md).
+
+## FAQ
+
+**Does Tour Ledger work offline?**
+Yes. Anyone in the group can add expenses offline on their own phone; everything syncs to the group when they come back online.
+
+**Do my friends need an account?**
+No. They join with a 5-digit invite code as guests. Google sign-in is optional, only to keep tours across phones.
+
+**How do we know who pays whom at the end?**
+The Settlement screen shows each person's final amount — who pays, who gets back — including leftover wallet money returned to contributors.
+
+**Is it free?**
+Yes, completely free.
+
+**অফলাইনে কি খরচ যোগ করা যাবে?**
+হ্যাঁ — অফলাইনে যোগ করুন, অনলাইনে এলেই গ্রুপের সাথে sync হয়ে যাবে।
 
 ## License
 

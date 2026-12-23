@@ -2,12 +2,9 @@
 
 **Group tour money, settled clearly.**
 
-Tour Ledger is a free, offline-first group app for managing a tour
-budget in Bangladeshi Taka (BDT). Anyone in the travelling group can
-add expenses offline on their own phone in seconds; when a phone comes
-online, changes sync to the whole group. Everyone can see what was
-spent, by whom, and how much — and at trip end each person sees
-exactly how much they pay or get back.
+On a group tour, the money part always gets messy. Who paid for the bus? Who gave how much? At the end, who gets money back? I made Tour Ledger so nobody has to keep that হিসাব in their head or in a notebook.
+
+Everyone in the group can add expenses offline on their own phone in seconds. When a phone comes online, it syncs to the whole group, so everyone can cross-check what was spent, by whom, and how much. At trip end, each person sees clearly how much they pay or get back — in BDT, leftover wallet money included. Free, and joining needs no account, just a 5-digit invite code.
 
 **Live app: https://thisisazmain.github.io/TourLedger/**
 
